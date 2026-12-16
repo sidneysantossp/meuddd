@@ -21,7 +21,7 @@ setMunicipalityTabsAssetLoader(async (uf: string, slug: string) => {
   return (await response.json()) as MunicipalityTabs;
 });
 
-const app = createApp();
+const app = createApp({ readOnly: true });
 app.disable("x-powered-by");
 
 app.get("/__migration/health", (_req, res) => {

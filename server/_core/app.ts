@@ -127,8 +127,17 @@ function rssXml(origin: string) {
  * Cria apenas as rotas de aplicação. Este módulo não importa Vite e pode ser
  * empacotado de forma segura para o runtime serverless da Vercel.
  */
-export function createApp() {
+export function createApp(options: { readOnly?: boolean } = {}) {
   const app = express();
+  if (options.readOnly) {
+    app.use((req, res, next) => {
+      if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+        return next();
+      }
+      res.setHeader("Allow", "GET, HEAD, OPTIONS");
+      return res.status(405).json({ error: "HOMOLOGATION_READ_ONLY" });
+    });
+  }
   app.use((req, res, next) => {
     const host = (req.get("host") ?? "").toLowerCase();
     if (host.endsWith(".workers.dev")) {
@@ -152,7 +161,7 @@ export function createApp() {
   app.get("/robots.txt", (req, res) => {
     const host = (req.get("host") ?? "").toLowerCase();
     if (host.endsWith(".workers.dev")) {
-      res.type("text/plain").send("User-agent: *\nDisallow: /\n");
+      res.type("text/plain").send("User-agent: *\nAllow: /\n");
       return;
     }
     const origin = requestOrigin(req);
