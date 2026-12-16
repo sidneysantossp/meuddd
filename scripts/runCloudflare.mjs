@@ -22,7 +22,8 @@ const html = source.replace(
 );
 writeFileSync(tempPath, html, "utf8");
 
-const child = spawn("pnpm exec cf build --mode cloudflare", {
+const command = process.argv[2] === "dev" ? "dev" : "build";
+const child = spawn("pnpm exec cf " + command + " --mode cloudflare", {
   cwd: root,
   shell: true,
   stdio: "inherit",

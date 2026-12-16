@@ -21,7 +21,7 @@ This work is isolated to the `migration/cloudflare-workers` branch and the local
 - The 5,571 municipality editorial records are generated as individual JSON assets under `__locality-tabs/{uf}/{slug}.json`.
 - Each municipality asset is loaded lazily by SSR prefetch and the tRPC `localityTabs.byMunicipality` resolver; the Worker does not download/parse an entire state catalogue for one page.
 - The largest municipality JSON asset generated locally is 13.1 KiB; total municipality JSON data is 44.53 MiB.
-- The 38 existing public files plus 5,571 generated municipality assets result in 5,609 planned Static Assets, below the 20,000-file Free plan cap.
+- The asset generator counts 38 existing public files plus 5,571 municipality JSON assets (5,609). The Cloudflare Build Output contained 5,669 files after adding generated frontend chunks and build assets; the deploy dry-run accepted the full output.
 - Browser-side catalogue loading remains in `shared/localityTabs/index.ts`; the server lookup module is isolated from browser dynamic imports.
 
 ## Local build and runtime verification
@@ -31,10 +31,10 @@ Commands:
 ```bash
 pnpm run check
 pnpm run build:cloudflare
-pnpm run dev:cloudflare
+pnpm exec cf deploy --prebuilt --dry-run
 ```
 
-`dev:cloudflare` builds the Worker and starts a local Wrangler/workerd preview on `127.0.0.1:8787` using `wrangler.local.jsonc`. That config sets `workers_dev: false` and contains no account ID, custom domain, production route or remote resource.
+The runtime checks below were performed with a temporary local Wrangler/workerd preview configuration that was removed after testing. The project's `cf dev` currently fails on this Windows host inside `@cloudflare/vite-plugin` while resolving `node:process` (plugin fallback assertion); no broken dev script or Wrangler config is retained in the repository.
 
 Validated locally against the built Worker:
 
@@ -46,7 +46,7 @@ Validated locally against the built Worker:
 - Unknown page route → HTTP 404.
 - `GET /__locality-tabs/sp/sao-paulo.json` and the main CSS asset → HTTP 200.
 - TypeScript check → exit code 0.
-- Cloudflare production build → exit code 0; 5,571 municipality assets generated with per-file and total-file-count guards.
+- Cloudflare production build → exit code 0; 5,571 municipality assets generated with per-file and total-file-count guards; `cf deploy --prebuilt --dry-run` → exit code 0, 5,669 Build Output files read, `ASSETS` is the only binding, total Worker upload 6,790.94 KiB / 1,331.63 KiB gzip.
 - Existing Vercel/frontend build steps were also exercised locally: frontend build passed; SSR bundle, 27 compiled UF modules, 28 wrappers and server bundle completed successfully. The repository's original `build` script uses Unix shell syntax (`NODE_ENV=production`), so its Windows `cmd.exe` invocation requires a shell-compatible wrapper; the script itself was not changed.
 
 Local OAuth startup logs that `OAUTH_SERVER_URL` is unset. OAuth flows were not tested. The health response correctly reports that MySQL and Forge are not connected; public SSR checks used the application's existing static fallback data.
@@ -67,7 +67,7 @@ Do not send passwords or full connection strings in chat. Credentials must be en
 
 ## Remaining work before remote homologation
 
-1. Adapt the MySQL/Drizzle connection lifecycle to a Hyperdrive binding and verify it against the existing database without schema changes.
+1. Identify the existing MySQL provider/host/region and confirm a backup. Then adapt the MySQL/Drizzle connection lifecycle to a Hyperdrive binding and verify it against the existing database without schema changes. No `DATABASE_URL` or provider details were found in the clone, and no Hyperdrive exists in the Cloudflare account.
 2. Configure `OAUTH_SERVER_URL` and the required OAuth variables as Worker secrets/vars, then test authentication routes.
 3. Configure the Forge URL/key as secrets and verify the existing presigned-URL redirect flow.
 4. Add automated smoke tests for representative state, municipality and DDD routes; tRPC; redirects; canonical; sitemap index/children; robots; and JSON-LD.

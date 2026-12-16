@@ -15,8 +15,7 @@
     "test": "vitest run",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "build:cloudflare:tabs": "node --import tsx scripts/buildCloudflareTabsAssets.mjs",
-    "build:cloudflare": "pnpm run build:cloudflare:tabs && node scripts/runCloudflare.mjs build",
-    "dev:cloudflare": "pnpm run build:cloudflare && pnpm dlx wrangler@4.174.0 dev --config wrangler.local.jsonc --port 8787 --ip 127.0.0.1"
+    "build:cloudflare": "pnpm run build:cloudflare:tabs && node scripts/runCloudflare.mjs build"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",
