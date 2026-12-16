@@ -23,6 +23,7 @@ This work is isolated to the `migration/cloudflare-workers` branch and the local
 - The largest municipality JSON asset generated locally is 13.1 KiB; total municipality JSON data is 44.53 MiB.
 - The asset generator counts 38 existing public files plus 5,571 municipality JSON assets (5,609). The Cloudflare Build Output contained 5,669 files after adding generated frontend chunks and build assets; the deploy dry-run accepted the full output.
 - Browser-side catalogue loading remains in `shared/localityTabs/index.ts`; the server lookup module is isolated from browser dynamic imports.
+- Requests served on `*.workers.dev` receive `X-Robots-Tag: noindex, nofollow, noarchive`, and that host's `robots.txt` returns `Disallow: /`; production hosts retain the existing crawl policy.
 
 ## Local build and runtime verification
 
@@ -65,15 +66,15 @@ Before creating Hyperdrive, confirm these non-secret details with the database p
 
 Do not send passwords or full connection strings in chat. Credentials must be entered directly through Cloudflare's dashboard/CLI secret flow.
 
-## Remaining work before remote homologation
+## Remaining work before production cutover
 
 1. Identify the existing MySQL provider/host/region and confirm a backup. Then adapt the MySQL/Drizzle connection lifecycle to a Hyperdrive binding and verify it against the existing database without schema changes. No `DATABASE_URL` or provider details were found in the clone, and no Hyperdrive exists in the Cloudflare account.
 2. Configure `OAUTH_SERVER_URL` and the required OAuth variables as Worker secrets/vars, then test authentication routes.
 3. Configure the Forge URL/key as secrets and verify the existing presigned-URL redirect flow.
 4. Add automated smoke tests for representative state, municipality and DDD routes; tRPC; redirects; canonical; sitemap index/children; robots; and JSON-LD.
 5. Measure actual Worker CPU on Cloudflare. The Free plan currently lists 100,000 requests/day and 10 ms CPU per request; local Wrangler tests do not enforce the account's remote CPU quota.
-6. Only after review and these checks, deploy to an isolated `workers.dev` homologation endpoint. Production domains, DNS and cutover remain out of scope.
+6. Review public-preview content quality and confirm the database, OAuth and Forge requirements before considering production parity. Production domains, DNS and cutover remain out of scope.
 
 ## Change boundary
 
-The integration is isolated to `migration/cloudflare-workers`. It is not merged into `main` and has not been deployed to Cloudflare. No production, Vercel project, DNS or Cloudflare remote resource has been changed.
+The integration is isolated to `migration/cloudflare-workers` and is not merged into `main`. The public read-only preview is deployed at `https://meuddd-homolog.sid-websp.workers.dev` (Worker version `427b9e40-f847-441b-94e4-9a9165b1ca1b`). It uses only the `ASSETS` binding and static territorial fallback. No production, Vercel project, DNS, custom domain, database, Hyperdrive, OAuth secret or Forge secret has been changed.

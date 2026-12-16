@@ -129,6 +129,13 @@ function rssXml(origin: string) {
  */
 export function createApp() {
   const app = express();
+  app.use((req, res, next) => {
+    const host = (req.get("host") ?? "").toLowerCase();
+    if (host.endsWith(".workers.dev")) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    }
+    next();
+  });
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerSeoRedirects(app);
@@ -143,6 +150,11 @@ export function createApp() {
     })
   );
   app.get("/robots.txt", (req, res) => {
+    const host = (req.get("host") ?? "").toLowerCase();
+    if (host.endsWith(".workers.dev")) {
+      res.type("text/plain").send("User-agent: *\nDisallow: /\n");
+      return;
+    }
     const origin = requestOrigin(req);
     res
       .type("text/plain")
