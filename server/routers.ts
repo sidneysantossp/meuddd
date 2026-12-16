@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { z } from "zod";
 import * as db from "./db";
 import { getAdminDashboard } from "./db.admin";
-import { getMunicipalityTabsByUf } from "@shared/localityTabs/lookup";
+import { getMunicipalityTabsByUfAsync } from "@shared/localityTabs/lookup";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, publicProcedure, router } from "./_core/trpc";
@@ -66,10 +66,9 @@ export const appRouter = router({
       .input(
         z.object({ uf: z.string().length(2), slug: z.string().min(1).max(160) })
       )
-      .query(({ input }) => {
-        const tabs = getMunicipalityTabsByUf(input.uf, input.slug);
-        return { tabs };
-      }),
+      .query(async ({ input }) => ({
+        tabs: await getMunicipalityTabsByUfAsync(input.uf, input.slug),
+      })),
   }),
 
   local: router({

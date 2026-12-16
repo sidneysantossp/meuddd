@@ -1,4 +1,5 @@
 import * as db from "./db";
+import { getMunicipalityTabsByUfAsync } from "../shared/localityTabs/lookup";
 
 export function createSsrPrefetch() {
   return {
@@ -9,5 +10,7 @@ export function createSsrPrefetch() {
     byMunicipality: ({ uf, slug }: { slug: string; uf: string }) =>
       db.getMunicipalityDetails(uf, slug),
     capitals: () => db.listCapitalSummaries(),
+    localityTabs: ({ uf, slug }: { uf: string; slug: string }) =>
+      getMunicipalityTabsByUfAsync(uf, slug),
   };
 }

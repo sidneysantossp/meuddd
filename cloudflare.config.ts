@@ -1,15 +1,6 @@
-import { defineConfig } from "cf/config";
-import * as entrypoint from "./cloudflare/worker.ts" with {
-  type: "cf-worker",
-};
+import { bindings, defineConfig } from "cf/config";
+import * as entrypoint from "./cloudflare/worker.ts" with { type: "cf-worker" };
 
-/**
- * Isolated homologation Worker.
- *
- * No custom domain, route, DNS record, production database binding or
- * production secret is declared here. Hyperdrive is added only after the
- * existing MySQL provider/network details are confirmed.
- */
 export default defineConfig({
   worker: {
     name: "meuddd-homolog",
@@ -17,16 +8,45 @@ export default defineConfig({
     compatibilityDate: "2026-12-16",
     compatibilityFlags: ["nodejs_compat"],
     workersDev: true,
+    assets: {
+      notFoundHandling: "none",
+      runWorkerFirst: [
+        "/",
+        "/cidade/*",
+        "/estado/*",
+        "/ddd/*",
+        "/regiao/*",
+        "/guia/*",
+        "/guias",
+        "/capitais",
+        "/gerador",
+        "/sobre",
+        "/contato",
+        "/politica-de-privacidade",
+        "/termos-de-uso",
+        "/lgpd",
+        "/imprensa",
+        "/api/*",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/sitemap-updates.xml",
+        "/sitemaps/*",
+        "/feed.xml",
+        "/blog",
+        "/blog/*",
+        "/validar",
+        "/validar-ddd",
+        "/gerador-numeros",
+        "/index.html",
+        "/index.htm",
+        "/__migration/*",
+      ],
+    },
+    env: { ASSETS: bindings.assets() },
     observability: {
       enabled: true,
-      logs: {
-        enabled: true,
-        headSamplingRate: 1,
-      },
-      traces: {
-        enabled: true,
-        headSamplingRate: 0.1,
-      },
+      logs: { enabled: true, headSamplingRate: 1 },
+      traces: { enabled: true, headSamplingRate: 0.1 },
     },
   },
 });

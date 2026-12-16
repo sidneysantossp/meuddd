@@ -15,7 +15,8 @@ import {
   buildStateFaq,
   faqPageJsonLd,
 } from "@shared/territorialFaq";
-import { getMunicipalityTabs, mapPointUrl } from "@shared/localityTabs";
+import { mapPointUrl } from "@shared/localityTabs/mapPointUrl";
+import type { MunicipalityTabs } from "@shared/localityTabs/types";
 
 type Outputs = inferRouterOutputs<AppRouter>;
 export type HeadMeta = {
@@ -42,6 +43,7 @@ export type SsrPrefetch = {
     slug: string;
   }) => Promise<Outputs["ddd"]["byMunicipality"]>;
   capitals: () => Promise<Outputs["ddd"]["capitals"]>;
+  localityTabs: (input: { uf: string; slug: string }) => Promise<MunicipalityTabs | undefined>;
 };
 
 const site = "Meu DDD";
@@ -608,7 +610,7 @@ export async function prefetchForPath(
         notFound: true,
         noindex: true,
       };
-    const tabs = await getMunicipalityTabs(uf, slug);
+    const tabs = await prefetch.localityTabs({ uf, slug });
     await seed(
       queryClient,
       getQueryKey(trpc.localityTabs.byMunicipality, { uf, slug }, "query"),

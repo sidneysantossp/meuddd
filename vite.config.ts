@@ -1,6 +1,7 @@
 import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import fs from "node:fs";
 import path from "node:path";
 // Os 27 módulos UF do catálogo editorial (51 MB) são compilados por esbuild
@@ -158,7 +159,8 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode }) => {
+  const isCloudflareBuild = mode === "cloudflare" || process.env.MEUDDD_TARGET === "cloudflare";
   const developmentPlugins =
     command === "serve"
       ? [
@@ -195,7 +197,13 @@ export default defineConfig(({ command }) => {
   };
 
   return {
-    plugins: [react(), tailwindcss(), externalTabs, ...developmentPlugins],
+    plugins: [
+      react(),
+      tailwindcss(),
+      externalTabs,
+      ...(isCloudflareBuild ? [cloudflare()] : []),
+      ...developmentPlugins,
+    ],
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "client", "src"),
@@ -204,15 +212,16 @@ export default defineConfig(({ command }) => {
       },
     },
     envDir: path.resolve(import.meta.dirname),
-    root: path.resolve(import.meta.dirname, "client"),
+    root: isCloudflareBuild ? path.resolve(import.meta.dirname) : path.resolve(import.meta.dirname, "client"),
     publicDir: path.resolve(import.meta.dirname, "client", "public"),
     build: {
       outDir: path.resolve(import.meta.dirname, "dist/public"),
       emptyOutDir: true,
+      ...(isCloudflareBuild
+        ? { rollupOptions: { input: path.resolve(import.meta.dirname, "index.html") } }
+        : {}),
     },
-    ssr: {
-      external: UFModules,
-    },
+    ...(isCloudflareBuild ? {} : { ssr: { external: UFModules } }),
     server: {
       host: true,
       allowedHosts: [

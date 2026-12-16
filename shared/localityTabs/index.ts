@@ -12,6 +12,7 @@
    Express e vite build --ssr) nunca inline os 51 MB do catálogo — sem isso
    o processo ultrapassaria o limite de 512 MiB da plataforma de deploy. */
 import type { LocalityTabsCatalog, MunicipalityTabs } from "./types";
+export { mapPointUrl } from "./mapPointUrl";
 
 const cache = new Map<string, LocalityTabsCatalog>();
 
@@ -95,20 +96,6 @@ const loaders: Record<string, () => Promise<LocalityTabsCatalog>> =
     ])
   );
 
-/** Link de pesquisa direta no Google Maps com coordenadas reais do ponto. */
-export function mapPointUrl(
-  query: string,
-  latitude?: number | string | null,
-  longitude?: number | string | null
-): string {
-  const coords =
-    latitude !== null &&
-    latitude !== undefined &&
-    longitude !== null &&
-    longitude !== undefined
-      ? ` ${latitude},${longitude}`
-      : "";
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query + coords)}`;
-}
+
 
 export type UF = (typeof UF_LIST)[number];

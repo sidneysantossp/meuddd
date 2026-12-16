@@ -1,13 +1,9 @@
-/* Acesso fiável ao catálogo de tabs editorial por município.
-   O carregamento dos 27 catálogos estaduais é lazy por design: os módulos
-   UF `./_gen/uf-{uf}.js` são wrappers de ~1 KB que só carregam o catálogo
-   real quando solicitado — em node via require() dos módulos compilados
-   (dist/server/tabs/*.cjs em produção; shared/localityTabs/{uf}.ts em
-   desenvolvimento tsx), no browser via dynamic import do módulo TS.
-
-   Como os wrappers não contêm texto editorial, o bundler (esbuild SSR e
-   vite build --ssr) não inline os 51 MB do catálogo — sem isso o processo
-   ultrapassaria o limite de 512 MiB da plataforma de deploy. */
+/* Server-only lookup for municipality editorial tabs.
+   Node/Vercel loads the compiled CommonJS catalogue for a UF on demand.
+   Cloudflare Workers resolve one municipality at a time through a JSON
+   Static Asset, avoiding a multi-megabyte state catalogue parse per page.
+   Browser-side catalogue loading remains in shared/localityTabs/index.ts.
+*/
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { LocalityTabsCatalog, MunicipalityTabs } from "./types";
@@ -47,6 +43,24 @@ const UF_LIST = [
 type UfKey = (typeof UF_LIST)[number];
 
 const ufs: Record<string, LocalityTabsCatalog | undefined> = {};
+type ExternalMunicipalityLoader = (
+  uf: string,
+  slug: string
+) => Promise<MunicipalityTabs | undefined>;
+let externalMunicipalityLoader: ExternalMunicipalityLoader | null = null;
+const pendingMunicipalities = new Map<
+  string,
+  Promise<MunicipalityTabs | undefined>
+>();
+
+/** Inject a per-municipality Static Asset loader in Cloudflare Workers. */
+export function setMunicipalityTabsAssetLoader(
+  loader: ExternalMunicipalityLoader | null
+): void {
+  externalMunicipalityLoader = loader;
+  for (const uf of UF_LIST) delete ufs[uf];
+  pendingMunicipalities.clear();
+}
 
 /** Carrega em node os módulos UF compilados (CommonJS) via createRequire. */
 function loadNodeCatalog(uf: UfKey): LocalityTabsCatalog | undefined {
@@ -78,18 +92,6 @@ function loadNodeCatalog(uf: UfKey): LocalityTabsCatalog | undefined {
   throw new Error(`Catálogo editorial indisponível: ${uf}`);
 }
 
-// Cache de promises de dynamic import no browser (evita re-fetch).
-const _browserCache: Record<string, Promise<LocalityTabsCatalog>> = {};
-
-function loadBrowserCatalog(uf: UfKey): Promise<LocalityTabsCatalog> {
-  const existing = _browserCache[uf];
-  if (existing) return existing;
-  const promise = import(
-    /* @vite-ignore */ `./_gen/uf-${uf}.js` as string
-  ).then(mod => mod.getUfCatalog());
-  _browserCache[uf] = promise;
-  return promise;
-}
 
 /** Obter as tabs editoriais de um município (síncrono no servidor, undefined no browser sem load prévio). */
 export function getMunicipalityTabsByUf(
@@ -104,19 +106,45 @@ export function getMunicipalityTabsByUf(
   return ufs[key]?.[slug.toLowerCase()];
 }
 
-/** Carrega o catálogo de um estado no browser (assíncrono); no servidor é síncrono. */
+/** Node/Vercel fallback: loads the full state catalogue; Workers use per-municipality assets. */
 export async function loadMunicipalityTabsCatalog(
   uf: string
 ): Promise<LocalityTabsCatalog> {
   const key = uf.toLowerCase();
-  if (!ufs[key]) {
-    if (typeof process !== "undefined" && process.versions?.node) {
-      ufs[key] = loadNodeCatalog(key as UfKey);
-    } else {
-      ufs[key] = await loadBrowserCatalog(key as UfKey);
-    }
+  if (!(UF_LIST as readonly string[]).includes(key)) return {};
+  if (ufs[key]) return ufs[key]!;
+  if (!(typeof process !== "undefined" && process.versions?.node)) {
+    throw new Error(
+      "Full locality catalogs are Node-only; use the per-municipality asset loader in Workers."
+    );
   }
+  ufs[key] = loadNodeCatalog(key as UfKey);
   return ufs[key] ?? {};
+}
+
+export async function getMunicipalityTabsByUfAsync(
+  uf: string,
+  slug: string
+): Promise<MunicipalityTabs | undefined> {
+  const key = uf.toLowerCase();
+  const municipalitySlug = slug.toLowerCase();
+  if (!(UF_LIST as readonly string[]).includes(key)) return undefined;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(municipalitySlug)) return undefined;
+
+  if (!externalMunicipalityLoader) {
+    const catalog = await loadMunicipalityTabsCatalog(key);
+    return catalog[municipalitySlug];
+  }
+
+  const cacheKey = `${key}/${municipalitySlug}`;
+  let pending = pendingMunicipalities.get(cacheKey);
+  if (!pending) {
+    pending = externalMunicipalityLoader(key, municipalitySlug).finally(() => {
+      pendingMunicipalities.delete(cacheKey);
+    });
+    pendingMunicipalities.set(cacheKey, pending);
+  }
+  return pending;
 }
 
 export function getMunicipalityTabsUfCatalog(uf: string): LocalityTabsCatalog {
